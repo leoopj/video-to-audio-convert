@@ -1,5 +1,6 @@
 """
-YT → MP3: app local que recebe um link do YouTube e devolve o áudio em MP3.
+Vídeo → MP3: app local que recebe um link de vídeo (YouTube, SoundCloud, Vimeo,
+Instagram, TikTok e outros sites suportados pelo yt-dlp) e devolve o áudio em MP3.
 
 Requisitos: Python 3.9+, FFmpeg no PATH, `pip install -r requirements.txt`
 Uso:        python app.py  →  abra http://127.0.0.1:5000
@@ -15,7 +16,6 @@ import yt_dlp
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MAX_DURATION_SECONDS = 60 * 60  # limite de 1h por vídeo
-ALLOWED_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
 VALID_BITRATES = {"128", "192", "256", "320"}
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -31,12 +31,21 @@ def ffmpeg_available() -> bool:
     return shutil.which("ffmpeg") is not None
 
 
-def is_youtube_url(url: str) -> bool:
+# Extratores específicos do yt-dlp (YouTube, SoundCloud, Vimeo, Instagram, TikTok...).
+# O extrator "Generic" fica de fora: ele tentaria baixar qualquer página da web.
+SITE_EXTRACTORS = [e for e in yt_dlp.extractor.gen_extractor_classes() if e.IE_NAME != "generic"]
+
+
+def is_http_url(url: str) -> bool:
     try:
         parsed = urlparse(url)
     except ValueError:
         return False
-    return parsed.scheme in ("http", "https") and parsed.hostname in ALLOWED_HOSTS
+    return parsed.scheme in ("http", "https") and bool(parsed.hostname)
+
+
+def is_supported_url(url: str) -> bool:
+    return any(e.suitable(url) and e.working() for e in SITE_EXTRACTORS)
 
 
 def safe_filename(name: str) -> str:
@@ -57,8 +66,10 @@ def convert():
 
     if not ffmpeg_available():
         return jsonify(error=FFMPEG_MISSING_MSG), 500
-    if not is_youtube_url(url):
-        return jsonify(error="Informe um link válido do YouTube."), 400
+    if not is_http_url(url):
+        return jsonify(error="Informe um link válido (começando com http:// ou https://)."), 400
+    if not is_supported_url(url):
+        return jsonify(error="Esse site não é suportado. Tente YouTube, SoundCloud, Vimeo, Instagram, TikTok etc."), 400
     if bitrate not in VALID_BITRATES:
         bitrate = "320"
 
