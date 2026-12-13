@@ -18,7 +18,17 @@ MAX_DURATION_SECONDS = 60 * 60  # limite de 1h por vídeo
 ALLOWED_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
 VALID_BITRATES = {"128", "192", "256", "320"}
 
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+FFMPEG_MISSING_MSG = (
+    "FFmpeg não encontrado. Instale com 'winget install Gyan.FFmpeg' "
+    "e abra um novo terminal antes de rodar o app."
+)
+
 app = Flask(__name__)
+
+
+def ffmpeg_available() -> bool:
+    return shutil.which("ffmpeg") is not None
 
 
 def is_youtube_url(url: str) -> bool:
@@ -45,6 +55,8 @@ def convert():
     url = (data.get("url") or "").strip()
     bitrate = str(data.get("bitrate") or "320")
 
+    if not ffmpeg_available():
+        return jsonify(error=FFMPEG_MISSING_MSG), 500
     if not is_youtube_url(url):
         return jsonify(error="Informe um link válido do YouTube."), 400
     if bitrate not in VALID_BITRATES:
@@ -93,7 +105,7 @@ def convert():
             download_name=f"{safe_filename(info.get('title', 'audio'))}.mp3",
         )
     except yt_dlp.utils.DownloadError as e:
-        msg = str(e).replace("ERROR: ", "")
+        msg = ANSI_RE.sub("", str(e)).replace("ERROR: ", "")
         return jsonify(error=f"Não foi possível processar o vídeo: {msg}"), 400
     except Exception as e:  # noqa: BLE001
         app.logger.exception("Erro inesperado")
@@ -101,5 +113,7 @@ def convert():
 
 
 if __name__ == "__main__":
+    if not ffmpeg_available():
+        print(f"\nAVISO: {FFMPEG_MISSING_MSG}\n")
     # Roda só na sua máquina (127.0.0.1)
     app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)
