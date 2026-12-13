@@ -1,4 +1,4 @@
-# YT → MP3
+# video-to-audio-convert
 
 App local: cole um link do YouTube e baixe o áudio em MP3.
 
