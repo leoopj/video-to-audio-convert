@@ -1,6 +1,8 @@
 # video-to-audio-convert
 
-App local: cole um link do YouTube e baixe o áudio em MP3.
+App local: cole o link de um vídeo e baixe o áudio em MP3.
+
+Funciona com YouTube, SoundCloud, Vimeo, Instagram, TikTok, X/Twitter, Facebook, Twitch e os demais sites suportados pelo [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
 
 ## Instalação
 
@@ -31,6 +33,7 @@ yt-mp3/
 
 ## Dicas
 
-- Se começar a falhar do nada, atualize o yt-dlp: `pip install -U yt-dlp` (o YouTube muda com frequência).
+- Se começar a falhar do nada, atualize o yt-dlp: `pip install -U yt-dlp` (os sites mudam com frequência).
+- Conteúdo privado ou que exige login (ex.: alguns posts do Instagram) não funciona.
 - Playlists são ignoradas de propósito (`noplaylist`); só o vídeo do link é convertido.
 - Limite de duração: 1 hora (`MAX_DURATION_SECONDS` em `app.py`).
