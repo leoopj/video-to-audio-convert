@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT → MP3</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --text:#e8eaf0; --muted:#8b91a1; --accent:#ff4d5a; --ok:#3ecf8e; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding:16px; }
+  .card { width:100%; max-width:520px; background:var(--card); border-radius:16px; padding:28px; }
+  h1 { margin:0 0 4px; font-size:1.5rem; }
+  p.sub { margin:0 0 20px; color:var(--muted); font-size:.9rem; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:14px 0 6px; }
+  input, select { width:100%; padding:12px 14px; border-radius:10px; border:1px solid #2a2f3a;
+                  background:#0f1115; color:var(--text); font-size:1rem; }
+  input:focus, select:focus { outline:2px solid var(--accent); border-color:transparent; }
+  button { width:100%; margin-top:20px; padding:14px; border:0; border-radius:10px; background:var(--accent);
+           color:#fff; font-size:1rem; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:wait; }
+  #status { margin-top:16px; min-height:1.4em; font-size:.9rem; color:var(--muted); }
+  #status.error { color:var(--accent); } #status.ok { color:var(--ok); }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid #fff6; border-top-color:#fff;
+             border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>YT → MP3</h1>
+    <p class="sub">Cole o link de um vídeo do YouTube e baixe o áudio em MP3.</p>
+
+    <form id="form">
+      <label for="url">Link do vídeo</label>
+      <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required>
+
+      <label for="bitrate">Qualidade</label>
+      <select id="bitrate">
+        <option value="320" selected>320 kbps (máxima)</option>
+        <option value="256">256 kbps</option>
+        <option value="192">192 kbps</option>
+        <option value="128">128 kbps</option>
+      </select>
+
+      <button id="btn" type="submit">Converter e baixar</button>
+    </form>
+    <div id="status"></div>
+  </main>
+
+<script>
+  const form = document.getElementById('form');
+  const btn = document.getElementById('btn');
+  const statusEl = document.getElementById('status');
+
+  function setStatus(msg, cls = '') { statusEl.className = cls; statusEl.textContent = msg; }
+
+  function filenameFrom(res) {
+    const cd = res.headers.get('Content-Disposition') || '';
+    const star = cd.match(/filename\*=UTF-8''([^;]+)/i);
+    if (star) return decodeURIComponent(star[1]);
+    const plain = cd.match(/filename="?([^"]+)"?/i);
+    return plain ? plain[1] : 'audio.mp3';
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Convertendo...';
+    setStatus('Baixando e convertendo — pode levar alguns segundos.');
+
+    try {
+      const res = await fetch('/api/convert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: document.getElementById('url').value.trim(),
+          bitrate: document.getElementById('bitrate').value,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Erro ${res.status}`);
+      }
+
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filenameFrom(res);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      setStatus(`Pronto: ${a.download}`, 'ok');
+    } catch (err) {
+      setStatus(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Converter e baixar';
+    }
+  });
+</script>
+</body>
+</html>
